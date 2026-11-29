@@ -17,6 +17,9 @@ body{background:#FBF6EF}
 .res .pic{width:76px;height:96px;background:#FBF6EF;flex-shrink:0}
 .badge{display:inline-block;font-size:11px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;background:#3F5239;color:#FBF6EF;border-radius:6px;padding:3px 7px;margin-bottom:4px}
 .zbtn{flex:1;min-height:48px;border-radius:12px;background:#FBF6EF;border:2px solid #CDB89D;color:#4F2D1E;cursor:pointer;font:600 14px 'Golos Text',sans-serif}
+.res.off .info,.res.off .pic{filter:grayscale(1);opacity:.55}
+.badge.na{background:#8C8178}
+.askbtn{width:100%;min-height:48px;border-radius:12px;background:transparent;border:2px solid #4F2D1E;color:#4F2D1E;cursor:pointer;font:600 14px 'Golos Text',sans-serif;margin-top:10px}
 .zbtn.in{background:#4F2D1E;color:#F3E7D7;border-color:#4F2D1E}
 .hero{height:300px;border-radius:20px;background:#4F2D1E;display:flex;flex-direction:column;justify-content:flex-end;padding:22px;position:relative;overflow:hidden}
 .btn{display:block;width:100%;height:54px;border-radius:27px;font:600 16px 'Golos Text',sans-serif;cursor:pointer;margin-top:10px}
@@ -106,15 +109,17 @@ function render() {
   }
 
   if (S.screen === 'results') {
-    const list = S.all ? P.slice() : P.slice().sort((x, y) => score(y) - score(x)).slice(0, 3);
+    const av = (p) => p.available !== false;
+    const list = S.all ? P.slice().sort((x, y) => av(y) - av(x)) : P.slice().sort((x, y) => (av(y) - av(x)) || (score(y) - score(x))).slice(0, 3);
     const inCart = (id, ml) => S.cart.some((c) => c.id === id && c.ml === ml);
     v.innerHTML = `<div class="serif" style="font-size:30px;line-height:1.15;margin-top:6px">${S.all ? 'Все ароматы' : 'Ваши ароматы'}</div>
       <p class="muted" style="margin:6px 0 16px">${S.all ? 'Нажмите на объём, чтобы добавить в корзину' : 'Подобрали по вашим ответам — нажмите на объём, чтобы добавить'}</p>
-      ${list.map((p, i) => `<div class="res"><div style="display:flex;gap:14px;align-items:center"><div class="pic" style="border-radius:12px">${bottle(p, 44)}</div><div>
-        ${!S.all && i === 0 ? '<span class="badge">Лучшее совпадение</span>' : ''}
+      ${list.map((p, i) => `<div class="res ${av(p) ? '' : 'off'}"><div style="display:flex;gap:14px;align-items:center"><div class="pic" style="border-radius:12px">${bottle(p, 44)}</div><div>
+        ${!av(p) ? '<span class="badge na">Нет в наличии</span>' : (!S.all && i === 0 ? '<span class="badge">Лучшее совпадение</span>' : '')}<div class="info">
         <div class="serif" style="font-size:21px">${esc(p.name)}</div><div class="muted">${esc(p.brand)} · ${esc(p.familyLabel)}</div>
-        <div style="font-size:13px;margin-top:4px;line-height:1.4">${esc(p.desc)}</div></div></div>
-        <div style="display:flex;gap:8px;margin-top:10px">${p.sizes.map((z) => `<button class="zbtn ${inCart(p.id, z.ml) ? 'in' : ''}" data-p="${p.id}" data-ml="${z.ml}">${inCart(p.id, z.ml) ? '✓ ' : ''}${z.ml} мл · ${money(z.price)}</button>`).join('')}</div></div>`).join('')}
+        <div style="font-size:13px;margin-top:4px;line-height:1.4">${esc(p.desc)}</div></div></div></div>
+        ${av(p) ? `<div style="display:flex;gap:8px;margin-top:10px">${p.sizes.map((z) => `<button class="zbtn ${inCart(p.id, z.ml) ? 'in' : ''}" data-p="${p.id}" data-ml="${z.ml}">${inCart(p.id, z.ml) ? '✓ ' : ''}${z.ml} мл · ${money(z.price)}</button>`).join('')}</div>`
+          : `<div class="muted" style="font-size:13px;margin-top:10px">${p.sizes.map((z) => `${z.ml} мл · ${money(z.price)}`).join(' · ')}</div><button class="askbtn" data-ask="${p.id}">Узнать о поступлении</button>`}</div>`).join('')}
       ${S.all ? '' : '<button class="btn outline" id="all2" style="margin-bottom:6px">Смотреть все ароматы</button>'}
       <button class="dashed" id="contact"><b>Ничего не подошло?</b><span class="muted">Напишите, что ищете, — привезём под заказ</span></button>
       <button class="link" id="again">Пройти подбор заново</button>`;
@@ -123,6 +128,10 @@ function render() {
       const hit = S.cart.find((c) => c.id === p.id && c.ml === z.ml);
       if (hit) hit.qty++; else S.cart.push({ id: p.id, name: p.name, ml: z.ml, price: z.price, qty: 1 });
       render();
+    }));
+    v.querySelectorAll('[data-ask]').forEach((b) => (b.onclick = () => {
+      const p = P.find((x) => x.id === b.dataset.ask);
+      send({ type: 'contact', text: `Хочу узнать о поступлении: ${p.name} (${p.brand})` });
     }));
     const a2 = $('#all2'); if (a2) a2.onclick = () => { S.all = true; render(); window.scrollTo(0, 0); };
     $('#contact').onclick = () => { S.from = 'results'; go('contact'); };

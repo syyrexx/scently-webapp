@@ -42,6 +42,7 @@ function formHtml(f) {
 
 function readForm() {
   const el = $('#f');
+  if (!el) return {};
   const g = (n) => el.elements[n].value.trim();
   return { name: g('name'), phone: g('phone'), address: g('address'), comment: g('comment'), promo: g('promo').toUpperCase(), consent: el.elements.consent.checked };
 }

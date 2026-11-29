@@ -6,7 +6,7 @@
 <title>Scently — подбор аромата</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=Playfair+Display:ital,wght@1,500&display=swap">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 <style>
 body{background:#FBF6EF}
 .cta{background:#FBF6EF}
@@ -39,7 +39,7 @@ form input[type=text],form input[type=tel],textarea{background:#fff}
   <main id="view"></main>
 </div>
 <div class="cta hidden" id="cta"><button type="button"></button></div>
-<script src="common.js?v=5"></script>
+<script src="common.js?v=6"></script>
 <script>
 const QUESTIONS = [
   { key: 'gender', title: 'Для кого аромат?', options: [['her', 'Для неё', 'женские ароматы'], ['him', 'Для него', 'мужские ароматы'], ['uni', 'Не важно', 'унисекс подойдёт']] },
@@ -114,7 +114,7 @@ function render() {
     const inCart = (id, ml) => S.cart.some((c) => c.id === id && c.ml === ml);
     v.innerHTML = `<div class="serif" style="font-size:30px;line-height:1.15;margin-top:6px">${S.all ? 'Все ароматы' : 'Ваши ароматы'}</div>
       <p class="muted" style="margin:6px 0 16px">${S.all ? 'Нажмите на объём, чтобы добавить в корзину' : 'Подобрали по вашим ответам — нажмите на объём, чтобы добавить'}</p>
-      ${list.map((p, i) => `<div class="res ${av(p) ? '' : 'off'}"><div style="display:flex;gap:14px;align-items:center"><div class="pic" style="border-radius:12px">${bottle(p, 44)}</div><div>
+      ${list.map((p, i) => `<div class="res ${av(p) ? '' : 'off'}"><div style="display:flex;gap:14px;align-items:center"><div class="pic" style="border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover" onerror="this.remove()">` : bottle(p, 44)}</div><div>
         ${!av(p) ? '<span class="badge na">Нет в наличии</span>' : (!S.all && i === 0 ? '<span class="badge">Лучшее совпадение</span>' : '')}<div class="info">
         <div class="serif" style="font-size:21px">${esc(p.name)}</div><div class="muted">${esc(p.brand)} · ${esc(p.familyLabel)}</div>
         <div style="font-size:13px;margin-top:4px;line-height:1.4">${esc(p.desc)}</div></div></div></div>

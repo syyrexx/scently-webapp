@@ -1,7 +1,7 @@
 // Shared helpers for the Scently Mini App pages (A = shop, C = quiz).
 const tg = window.Telegram && window.Telegram.WebApp;
 if (tg) { tg.ready(); tg.expand(); }
-const DELIVERY_DATE = '[ДАТА]';
+let DELIVERY_DATE = '[ДАТА]'; // replaced by the «Настройки» tab of the Google Sheet
 const PROMO = 'ПЕРВЫЙ';
 // The bot adds ?first=0 to the link when this customer already has an order: ПЕРВЫЙ is for the first order only.
 const FIRST_ORDER = new URLSearchParams(location.search).get('first') !== '0';
@@ -14,9 +14,53 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const bottle = (p, w) => `<svg width="${w}" height="${Math.round(w * 82 / 56)}" viewBox="0 0 56 82" aria-hidden="true"><rect x="20" y="0" width="16" height="14" rx="3" fill="${p.c2}"/><rect x="24" y="13" width="8" height="6" fill="${p.c2}"/><rect x="4" y="18" width="48" height="64" rx="12" fill="${p.c1}"/><rect x="16" y="46" width="24" height="12" rx="2" fill="#FBF6EF"/></svg>`;
 const BACK_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#4F2D1E" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
 
+// ---- Catalog: Timur's Google Sheet (published CSV). products.json is only the fallback.
+const SHEET_PRODUCTS = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRXUvBHzjr7MC59KVf2xjd3hDcVUoFhP_ZIjKZKMf_RS8xAVas9EzOTrurUJv0SfiV-EiM9SaSuZ7RM/pub?gid=1666724957&single=true&output=csv';
+const SHEET_SETTINGS = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vRXUvBHzjr7MC59KVf2xjd3hDcVUoFhP_ZIjKZKMf_RS8xAVas9EzOTrurUJv0SfiV-EiM9SaSuZ7RM/pub?gid=1488743555&single=true&output=csv';
+const GENDER = { 'Для неё': 'her', 'Для него': 'him', 'Унисекс': 'uni' };
+const FAMILY = { 'Свежий': 'fresh', 'Сладкий': 'sweet', 'Древесный': 'woody', 'Цветочный': 'floral' };
+const TIME = { 'Днём': 'day', 'Вечером': 'evening', 'Всегда': 'any' };
+const COLORS = { fresh: ['#5C7154', '#3F5239'], sweet: ['#4F2D1E', '#5C7154'], woody: ['#6B4A3A', '#4F2D1E'], floral: ['#9A5F66', '#5C7154'] };
+
+function parseCSV(t) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const ch = t[i];
+    if (q) { if (ch === '"') { if (t[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += ch; }
+    else if (ch === '"') q = true;
+    else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if (ch !== '\r') cell += ch;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+const price = (v) => Number(String(v || '').replace(/\D/g, '')) || 0;
+const driveImg = (u) => { const m = String(u || '').match(/(?:\/d\/|id=)([\w-]{20,})/); return m ? `https://drive.google.com/thumbnail?id=${m[1]}&sz=w400` : ''; };
+
+function fromSheet(rows) {
+  const h = (rows[0] || []).map((x) => x.trim()); const col = (r, n) => (r[h.indexOf(n)] || '').trim();
+  return rows.slice(1).map((r) => {
+    const name = col(r, 'Название'); const fam = col(r, 'Аромат'); const tm = col(r, 'Когда');
+    const sizes = [50, 100].map((ml) => ({ ml, price: price(col(r, `Цена ${ml} мл`)) })).filter((z) => z.price > 0);
+    const family = FAMILY[fam] || 'sweet'; const [c1, c2] = COLORS[family];
+    return { id: name, name, brand: col(r, 'Бренд'), available: col(r, 'В наличии').toLowerCase() !== 'нет',
+      gender: GENDER[col(r, 'Для кого')] || 'uni', family, time: TIME[tm] || 'any',
+      familyLabel: [fam, tm].filter(Boolean).join(', ').toLowerCase(), notes: col(r, 'Ноты'), desc: col(r, 'Описание'),
+      photo: driveImg(col(r, 'Фото (ссылка Google Drive)')), c1, c2, sizes };
+  }).filter((p) => p.name && p.sizes.length);
+}
+
 async function loadProducts() {
+  try {
+    const get = (u) => fetch(u, { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.text(); });
+    const [prod, set] = await Promise.all([get(SHEET_PRODUCTS), get(SHEET_SETTINGS).catch(() => '')]);
+    parseCSV(set).forEach((r) => { if ((r[0] || '').trim() === 'Дата поставки' && (r[1] || '').trim()) DELIVERY_DATE = r[1].trim(); });
+    const list = fromSheet(parseCSV(prod));
+    if (list.length) return list;
+  } catch (e) { console.warn('Sheet unavailable, using products.json', e); }
   const r = await fetch('products.json', { cache: 'no-store' });
-  return r.json();
+  return (await r.json()).map((p) => ({ ...p, id: p.name }));
 }
 
 function setCta(label, fn) {

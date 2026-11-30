@@ -75,16 +75,38 @@ function setCta(label, fn) {
 
 // Checkout form: returns HTML; read with readForm()
 function formHtml(f, e = {}) {
-  const bad = (k) => (e[k] ? ' class="bad"' : '');
-  const msg = (k) => (e[k] ? `<span class="ferr">${e[k]}</span>` : '');
+  const bad = (k) => (e[k] ? ' bad' : '');
+  const msg = (k) => `<span class="ferr" data-for="${k}">${e[k] || ''}</span>`;
   return `<form id="f" onsubmit="return false" novalidate>
-  <label${bad('name')}>Имя<input type="text" name="name" value="${esc(f.name || '')}" autocomplete="name" maxlength="60">${msg('name')}</label>
-  <label${bad('phone')}>Телефон<input type="tel" name="phone" value="${esc(f.phone || '')}" placeholder="+7 7__ ___ __ __" autocomplete="tel" inputmode="tel" maxlength="25">${msg('phone')}</label>
-  <label${bad('address')}>Адрес в Павлодаре (улица, дом, кв.)<input type="text" name="address" value="${esc(f.address || '')}" autocomplete="street-address" maxlength="200">${msg('address')}</label>
+  <label class="fld${bad('name')}">Имя<input type="text" name="name" value="${esc(f.name || '')}" autocomplete="name" maxlength="60">${msg('name')}</label>
+  <label class="fld${bad('phone')}">Телефон<input type="tel" name="phone" value="${esc(f.phone || '')}" placeholder="+7 7__ ___ __ __" autocomplete="tel" inputmode="tel" maxlength="25">${msg('phone')}</label>
+  <label class="fld${bad('address')}">Адрес в Павлодаре (улица, дом, кв.)<input type="text" name="address" value="${esc(f.address || '')}" autocomplete="street-address" maxlength="200">${msg('address')}</label>
   <label>Комментарий курьеру<input type="text" name="comment" value="${esc(f.comment || '')}" placeholder="Подъезд, домофон…" maxlength="300"></label>
   <label>Промокод<input type="text" name="promo" value="${esc(f.promo || '')}" placeholder="Например, ПЕРВЫЙ" style="text-transform:uppercase" maxlength="20"></label>
-  <label class="check${e.consent ? ' bad' : ''}"><input type="checkbox" name="consent" ${f.consent ? 'checked' : ''}><span>Согласен(на) на обработку персональных данных для доставки заказа</span></label>${msg('consent')}
+  <label class="check${bad('consent')}"><input type="checkbox" name="consent" ${f.consent ? 'checked' : ''}><span>Согласен(на) на обработку персональных данных для доставки заказа</span></label>${msg('consent')}
   </form>`;
+}
+
+// Show or clear one field's error in place (no re-render, so typing is never interrupted).
+function checkField(k, errs) {
+  const f = $('#f'); if (!f) return '';
+  const m = validateFields(readForm())[k] || '';
+  if (m) errs[k] = m; else delete errs[k];
+  const el = f.elements[k]; const lab = el && el.closest('label');
+  if (lab) lab.classList.toggle('bad', !!m);
+  const span = f.querySelector(`.ferr[data-for="${k}"]`); if (span) span.textContent = m;
+  return m;
+}
+
+// Wire live checks: on leaving a field -> check it; while typing in a red field -> clear red as soon as it's valid.
+function wireForm(errs) {
+  const f = $('#f'); if (!f) return;
+  ['name', 'phone', 'address'].forEach((k) => {
+    const el = f.elements[k];
+    el.addEventListener('blur', () => checkField(k, errs));
+    el.addEventListener('input', () => { if (errs[k]) checkField(k, errs); });
+  });
+  f.elements.consent.addEventListener('change', () => checkField('consent', errs));
 }
 
 function readForm() {

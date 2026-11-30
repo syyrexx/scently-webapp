@@ -6,7 +6,7 @@
 <title>Scently — подбор аромата</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=Playfair+Display:ital,wght@1,500&display=swap">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <style>
 body{background:#FBF6EF}
 .cta{background:#FBF6EF}
@@ -24,6 +24,15 @@ body{background:#FBF6EF}
 .bad input[type=text],.bad input[type=tel]{border-color:#B3261E!important;background:#FDF0EE!important}
 .check.bad span{color:#B3261E}
 .ferr{display:block;color:#B3261E;font-size:12px;font-weight:400;margin-top:2px}
+.ans.pic{position:relative;min-height:0;height:116px;padding:0 18px;display:flex;align-items:center;justify-content:flex-start;text-align:left;background-color:#F3E7D7;background-size:cover;background-position:right center;background-repeat:no-repeat;overflow:hidden;transition:transform .12s ease,border-color .12s ease}
+.ans.pic.family{height:92px}
+.ans.pic .t{max-width:62%;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left}
+.ans.pic b{font-size:19px}.ans.pic .muted{font-size:13px;color:#6B5444}
+.ans.sel{border-color:#4F2D1E}
+button{-webkit-tap-highlight-color:transparent}
+button:focus{outline:none}button:focus-visible{outline:2px solid #4F2D1E;outline-offset:2px}
+.ans:active{transform:scale(.985)}
+.ferr:empty{display:none}
 .zbtn.in{background:#4F2D1E;color:#F3E7D7;border-color:#4F2D1E}
 .hero{height:300px;border-radius:20px;background:#4F2D1E;display:flex;flex-direction:column;justify-content:flex-end;padding:22px;position:relative;overflow:hidden}
 .btn{display:block;width:100%;height:54px;border-radius:27px;font:600 16px 'Golos Text',sans-serif;cursor:pointer;margin-top:10px}
@@ -43,7 +52,7 @@ form input[type=text],form input[type=tel],textarea{background:#fff}
   <main id="view"></main>
 </div>
 <div class="cta hidden" id="cta"><button type="button"></button></div>
-<script src="common.js?v=8"></script>
+<script src="common.js?v=9"></script>
 <script>
 const QUESTIONS = [
   { key: 'gender', title: 'Для кого аромат?', options: [['her', 'Для неё', 'женские ароматы'], ['him', 'Для него', 'мужские ароматы'], ['uni', 'Не важно', 'унисекс подойдёт']] },
@@ -105,7 +114,7 @@ function render() {
     v.innerHTML = `<div class="prog">${[0, 1, 2].map((i) => `<i class="${i <= S.q ? 'on' : ''}"></i>`).join('')}</div>
       <p class="muted" style="margin:14px 0 0">Вопрос ${S.q + 1} из 3</p>
       <div class="serif" style="font-size:30px;line-height:1.15;margin:6px 0 22px">${q.title}</div>
-      ${q.options.map(([val, l, h]) => `<button class="ans" data-v="${val}" style="${S.ans[q.key] === val ? 'border-color:#4F2D1E' : ''}"><b>${l}</b><span class="muted">${h}</span></button>`).join('')}`;
+      ${q.options.map(([val, l, h]) => `<button class="ans pic ${q.key}${S.ans[q.key] === val ? ' sel' : ''}" data-v="${val}" style="background-image:url(img/quiz/${val}.jpg)"><span class="t"><b>${l}</b><span class="muted">${h}</span></span></button>`).join('')}`;
     v.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => {
       S.ans[q.key] = b.dataset.v;
       if (S.q < 2) { S.q++; render(); } else { S.all = false; go('results'); }
@@ -183,15 +192,12 @@ function render() {
     v.querySelectorAll('[data-dec]').forEach((b) => (b.onclick = () => { keep(); const c = S.cart[b.dataset.dec]; c.qty--; if (!c.qty) S.cart.splice(b.dataset.dec, 1); render(); }));
     $('#more').onclick = () => { S.all = true; go('results'); };
     $('#f').elements.promo.onchange = () => { S.form = readForm(); S.err = ''; render(); };
-    const f = $('#f');
-    f.querySelectorAll('input').forEach((i) => i.addEventListener('input', () => {
-      const lab = i.closest('label'); if (lab) lab.classList.remove('bad');
-      const m = lab && lab.querySelector('.ferr'); if (m) m.remove();
-    }));
+    S.errs = S.errs || {};
+    wireForm(S.errs);
     setCta('Оформить предзаказ · ' + money(t.total), () => {
-      S.form = readForm(); S.errs = validateFields(S.form);
+      S.form = readForm();
+      ['name', 'phone', 'address', 'consent'].forEach((k) => checkField(k, S.errs));
       if (Object.keys(S.errs).length) {
-        render();
         const first = $('#f .bad'); if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
       }
@@ -206,6 +212,7 @@ function render() {
 }
 
 loadProducts().then((p) => { P = p; render(); });
+['her', 'him', 'uni', 'fresh', 'sweet', 'woody', 'floral', 'day', 'evening', 'any'].forEach((v) => { new Image().src = `img/quiz/${v}.jpg`; });
 </script>
 </body>
 </html>

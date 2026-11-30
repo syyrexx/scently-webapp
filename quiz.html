@@ -6,7 +6,7 @@
 <title>Scently — подбор аромата</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=Playfair+Display:ital,wght@1,500&display=swap">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 <style>
 body{background:#FBF6EF}
 .cta{background:#FBF6EF}
@@ -20,6 +20,7 @@ body{background:#FBF6EF}
 .res.off .info,.res.off .pic{filter:grayscale(1);opacity:.55}
 .badge.na{background:#8C8178}
 .askbtn{width:100%;min-height:48px;border-radius:12px;background:transparent;border:2px solid #4F2D1E;color:#4F2D1E;cursor:pointer;font:600 14px 'Golos Text',sans-serif;margin-top:10px}
+.search{width:100%;height:46px;border:1px solid #D8C6AE;border-radius:23px;padding:0 18px;font:16px 'Golos Text',sans-serif;background:#fff;color:#4F2D1E;margin-top:12px;box-sizing:border-box}
 .zbtn.in{background:#4F2D1E;color:#F3E7D7;border-color:#4F2D1E}
 .hero{height:300px;border-radius:20px;background:#4F2D1E;display:flex;flex-direction:column;justify-content:flex-end;padding:22px;position:relative;overflow:hidden}
 .btn{display:block;width:100%;height:54px;border-radius:27px;font:600 16px 'Golos Text',sans-serif;cursor:pointer;margin-top:10px}
@@ -39,14 +40,14 @@ form input[type=text],form input[type=tel],textarea{background:#fff}
   <main id="view"></main>
 </div>
 <div class="cta hidden" id="cta"><button type="button"></button></div>
-<script src="common.js?v=6"></script>
+<script src="common.js?v=7"></script>
 <script>
 const QUESTIONS = [
   { key: 'gender', title: 'Для кого аромат?', options: [['her', 'Для неё', 'женские ароматы'], ['him', 'Для него', 'мужские ароматы'], ['uni', 'Не важно', 'унисекс подойдёт']] },
   { key: 'family', title: 'Какой аромат вам нравится?', options: [['fresh', 'Свежий', 'цитрусы, чай, морской воздух'], ['sweet', 'Сладкий', 'ваниль, карамель, фрукты'], ['woody', 'Древесный', 'кедр, сандал, пряности'], ['floral', 'Цветочный', 'роза, пион, жасмин']] },
   { key: 'time', title: 'Когда будете носить?', options: [['day', 'Днём', 'работа, учёба, прогулки'], ['evening', 'Вечером', 'встречи, свидания, праздники'], ['any', 'Всегда', 'один аромат на всё']] }
 ];
-let P = [], S = { screen: 'intro', q: 0, ans: {}, all: false, cart: [], form: {}, err: '', from: 'intro' };
+let P = [], S = { screen: 'intro', q: 0, ans: {}, all: false, cart: [], query: '', form: {}, err: '', from: 'intro' };
 
 function go(screen) { if (S.screen === 'checkout' && $('#f')) S.form = readForm(); S.screen = screen; S.err = ''; render(); window.scrollTo(0, 0); }
 const count = () => S.cart.reduce((a, c) => a + c.qty, 0);
@@ -88,7 +89,7 @@ function render() {
       <div class="serif" style="position:relative;font-size:32px;line-height:1.1;color:#F3E7D7">Найдём ваш аромат за 3 вопроса</div>
       <div style="position:relative;font-size:14px;color:#E2CDB4;margin-top:10px">Оригиналы с документами · поставка ${DELIVERY_DATE}</div></div>
       <button class="btn dark" id="start" style="margin-top:18px">Подобрать аромат</button>
-      <button class="btn outline" id="all">Смотреть все ароматы</button>
+      <button class="btn outline" id="all">Каталог и поиск</button>
       <button class="link" id="contact">Не нашли свой аромат? Напишите нам</button>`;
     $('#start').onclick = () => { S.q = 0; S.ans = {}; go('quiz'); };
     $('#all').onclick = () => { S.all = true; go('results'); };
@@ -110,29 +111,45 @@ function render() {
 
   if (S.screen === 'results') {
     const av = (p) => p.available !== false;
-    const list = S.all ? P.slice().sort((x, y) => av(y) - av(x)) : P.slice().sort((x, y) => (av(y) - av(x)) || (score(y) - score(x))).slice(0, 3);
+    const norm = (s) => String(s || '').toLowerCase().replace(/ё/g, 'е').trim();
+    const shop = P.some((p) => p.showcase) ? P.filter((p) => p.showcase) : P;
+    const top = shop.slice().sort((x, y) => (av(y) - av(x)) || (score(y) - score(x))).slice(0, 3);
     const inCart = (id, ml) => S.cart.some((c) => c.id === id && c.ml === ml);
-    v.innerHTML = `<div class="serif" style="font-size:30px;line-height:1.15;margin-top:6px">${S.all ? 'Все ароматы' : 'Ваши ароматы'}</div>
-      <p class="muted" style="margin:6px 0 16px">${S.all ? 'Нажмите на объём, чтобы добавить в корзину' : 'Подобрали по вашим ответам — нажмите на объём, чтобы добавить'}</p>
-      ${list.map((p, i) => `<div class="res ${av(p) ? '' : 'off'}"><div style="display:flex;gap:14px;align-items:center"><div class="pic" style="border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover" onerror="this.remove()">` : bottle(p, 44)}</div><div>
+    const card = (p, i) => `<div class="res ${av(p) ? '' : 'off'}"><div style="display:flex;gap:14px;align-items:center"><div class="pic" style="border-radius:12px;display:flex;align-items:center;justify-content:center;overflow:hidden">${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover" onerror="this.remove()">` : bottle(p, 44)}</div><div>
         ${!av(p) ? '<span class="badge na">Нет в наличии</span>' : (!S.all && i === 0 ? '<span class="badge">Лучшее совпадение</span>' : '')}<div class="info">
-        <div class="serif" style="font-size:21px">${esc(p.name)}</div><div class="muted">${esc(p.brand)} · ${esc(p.familyLabel)}</div>
+        <div class="serif" style="font-size:21px">${esc(p.name)}</div><div class="muted">${esc(p.brand)}${p.familyLabel ? ' · ' + esc(p.familyLabel) : ''}</div>
         <div style="font-size:13px;margin-top:4px;line-height:1.4">${esc(p.desc)}</div></div></div></div>
-        ${av(p) ? `<div style="display:flex;gap:8px;margin-top:10px">${p.sizes.map((z) => `<button class="zbtn ${inCart(p.id, z.ml) ? 'in' : ''}" data-p="${p.id}" data-ml="${z.ml}">${inCart(p.id, z.ml) ? '✓ ' : ''}${z.ml} мл · ${money(z.price)}</button>`).join('')}</div>`
-          : `<div class="muted" style="font-size:13px;margin-top:10px">${p.sizes.map((z) => `${z.ml} мл · ${money(z.price)}`).join(' · ')}</div><button class="askbtn" data-ask="${p.id}">Узнать о поступлении</button>`}</div>`).join('')}
-      ${S.all ? '' : '<button class="btn outline" id="all2" style="margin-bottom:6px">Смотреть все ароматы</button>'}
+        ${av(p) ? `<div style="display:flex;gap:8px;margin-top:10px">${p.sizes.map((z) => `<button class="zbtn ${inCart(p.id, z.ml) ? 'in' : ''}" data-p="${esc(p.id)}" data-ml="${z.ml}">${inCart(p.id, z.ml) ? '✓ ' : ''}${z.ml} мл · ${money(z.price)}</button>`).join('')}</div>`
+          : `<div class="muted" style="font-size:13px;margin-top:10px">${p.sizes.map((z) => `${z.ml} мл · ${money(z.price)}`).join(' · ')}</div><button class="askbtn" data-ask="${esc(p.id)}">Узнать о поступлении</button>`}</div>`;
+    v.innerHTML = `<div class="serif" style="font-size:30px;line-height:1.15;margin-top:6px">${S.all ? 'Каталог' : 'Ваши ароматы'}</div>
+      ${S.all ? `<input id="q" type="search" class="search" placeholder="Поиск: название, бренд, ноты" value="${esc(S.query || '')}" autocomplete="off">` : ''}
+      <p class="muted" id="hint" style="margin:6px 0 16px"></p><div id="list"></div>
+      ${S.all ? '' : '<button class="btn outline" id="all2" style="margin-bottom:6px">Каталог и поиск</button>'}
       <button class="dashed" id="contact"><b>Ничего не подошло?</b><span class="muted">Напишите, что ищете, — привезём под заказ</span></button>
       <button class="link" id="again">Пройти подбор заново</button>`;
-    v.querySelectorAll('[data-ml]').forEach((b) => (b.onclick = () => {
-      const p = P.find((x) => x.id === b.dataset.p); const z = p.sizes.find((s) => s.ml === Number(b.dataset.ml));
-      const hit = S.cart.find((c) => c.id === p.id && c.ml === z.ml);
-      if (hit) hit.qty++; else S.cart.push({ id: p.id, name: p.name, ml: z.ml, price: z.price, qty: 1 });
-      render();
-    }));
-    v.querySelectorAll('[data-ask]').forEach((b) => (b.onclick = () => {
-      const p = P.find((x) => x.id === b.dataset.ask);
-      send({ type: 'contact', text: `Хочу узнать о поступлении: ${p.name} (${p.brand})` });
-    }));
+    const draw = () => {
+      const q = norm(S.query); let list, hint;
+      if (!S.all) { list = top; hint = 'Подобрали по вашим ответам — нажмите на объём, чтобы добавить'; }
+      else if (!q) { list = shop.slice().sort((x, y) => av(y) - av(x)); hint = 'Популярные ароматы. Ищете другой? Введите название в поиск'; }
+      else {
+        list = P.filter((p) => norm([p.name, p.brand, p.notes, p.desc].join(' ')).includes(q)).sort((x, y) => av(y) - av(x)).slice(0, 30);
+        hint = list.length ? `Найдено: ${list.length}` : 'Ничего не нашли. Напишите нам ниже — привезём под заказ.';
+      }
+      $('#hint').textContent = hint;
+      const box = $('#list'); box.innerHTML = list.map(card).join('');
+      box.querySelectorAll('[data-ml]').forEach((b) => (b.onclick = () => {
+        const p = P.find((x) => x.id === b.dataset.p); const z = p.sizes.find((s) => s.ml === Number(b.dataset.ml));
+        const hit = S.cart.find((c) => c.id === p.id && c.ml === z.ml);
+        if (hit) hit.qty++; else S.cart.push({ id: p.id, name: p.name, ml: z.ml, price: z.price, qty: 1 });
+        $('#count').textContent = count(); cartCta(); draw();
+      }));
+      box.querySelectorAll('[data-ask]').forEach((b) => (b.onclick = () => {
+        const p = P.find((x) => x.id === b.dataset.ask);
+        send({ type: 'contact', text: `Хочу узнать о поступлении: ${p.name} (${p.brand})` });
+      }));
+    };
+    draw();
+    const qi = $('#q'); if (qi) qi.oninput = () => { S.query = qi.value; draw(); };
     const a2 = $('#all2'); if (a2) a2.onclick = () => { S.all = true; render(); window.scrollTo(0, 0); };
     $('#contact').onclick = () => { S.from = 'results'; go('contact'); };
     $('#again').onclick = () => { S.q = 0; S.ans = {}; go('quiz'); };
@@ -142,7 +159,7 @@ function render() {
   if (S.screen === 'checkout') {
     if (!S.cart.length) {
       v.innerHTML = `<h1 class="serif">Корзина</h1><div class="box" style="background:#F3E7D7">Корзина пуста. Подберите аромат или посмотрите все.</div>
-        <button class="btn dark" id="start">Подобрать аромат</button><button class="btn outline" id="all">Смотреть все ароматы</button>`;
+        <button class="btn dark" id="start">Подобрать аромат</button><button class="btn outline" id="all">Каталог и поиск</button>`;
       $('#start').onclick = () => { S.q = 0; S.ans = {}; go('quiz'); };
       $('#all').onclick = () => { S.all = true; go('results'); };
       return;

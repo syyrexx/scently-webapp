@@ -40,6 +40,7 @@ const driveImg = (u) => { const m = String(u || '').match(/(?:\/d\/|id=)([\w-]{2
 
 function fromSheet(rows) {
   const h = (rows[0] || []).map((x) => x.trim()); const col = (r, n) => (r[h.indexOf(n)] || '').trim();
+  const hasVit = h.includes('Витрина'); // no column = show everything
   return rows.slice(1).map((r) => {
     const name = col(r, 'Название'); const fam = col(r, 'Аромат'); const tm = col(r, 'Когда');
     const sizes = [50, 100].map((ml) => ({ ml, price: price(col(r, `Цена ${ml} мл`)) })).filter((z) => z.price > 0);
@@ -47,7 +48,7 @@ function fromSheet(rows) {
     return { id: name, name, brand: col(r, 'Бренд'), available: col(r, 'В наличии').toLowerCase() !== 'нет',
       gender: GENDER[col(r, 'Для кого')] || 'uni', family, time: TIME[tm] || 'any',
       familyLabel: [fam, tm].filter(Boolean).join(', ').toLowerCase(), notes: col(r, 'Ноты'), desc: col(r, 'Описание'),
-      photo: driveImg(col(r, 'Фото (ссылка Google Drive)')), c1, c2, sizes };
+      photo: driveImg(col(r, 'Фото (ссылка Google Drive)')), showcase: !hasVit || col(r, 'Витрина').toLowerCase() === 'да', c1, c2, sizes };
   }).filter((p) => p.name && p.sizes.length);
 }
 
@@ -60,7 +61,7 @@ async function loadProducts() {
     if (list.length) return list;
   } catch (e) { console.warn('Sheet unavailable, using products.json', e); }
   const r = await fetch('products.json', { cache: 'no-store' });
-  return (await r.json()).map((p) => ({ ...p, id: p.name }));
+  return (await r.json()).map((p) => ({ ...p, id: p.name, showcase: true }));
 }
 
 function setCta(label, fn) {

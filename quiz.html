@@ -6,7 +6,7 @@
 <title>Scently — подбор аромата</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=Playfair+Display:ital,wght@1,500&display=swap">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 <style>
 body{background:#FBF6EF}
 .cta{background:#FBF6EF}
@@ -21,6 +21,9 @@ body{background:#FBF6EF}
 .badge.na{background:#8C8178}
 .askbtn{width:100%;min-height:48px;border-radius:12px;background:transparent;border:2px solid #4F2D1E;color:#4F2D1E;cursor:pointer;font:600 14px 'Golos Text',sans-serif;margin-top:10px}
 .search{width:100%;height:46px;border:1px solid #D8C6AE;border-radius:23px;padding:0 18px;font:16px 'Golos Text',sans-serif;background:#fff;color:#4F2D1E;margin-top:12px;box-sizing:border-box}
+.bad input[type=text],.bad input[type=tel]{border-color:#B3261E!important;background:#FDF0EE!important}
+.check.bad span{color:#B3261E}
+.ferr{display:block;color:#B3261E;font-size:12px;font-weight:400;margin-top:2px}
 .zbtn.in{background:#4F2D1E;color:#F3E7D7;border-color:#4F2D1E}
 .hero{height:300px;border-radius:20px;background:#4F2D1E;display:flex;flex-direction:column;justify-content:flex-end;padding:22px;position:relative;overflow:hidden}
 .btn{display:block;width:100%;height:54px;border-radius:27px;font:600 16px 'Golos Text',sans-serif;cursor:pointer;margin-top:10px}
@@ -40,7 +43,7 @@ form input[type=text],form input[type=tel],textarea{background:#fff}
   <main id="view"></main>
 </div>
 <div class="cta hidden" id="cta"><button type="button"></button></div>
-<script src="common.js?v=7"></script>
+<script src="common.js?v=8"></script>
 <script>
 const QUESTIONS = [
   { key: 'gender', title: 'Для кого аромат?', options: [['her', 'Для неё', 'женские ароматы'], ['him', 'Для него', 'мужские ароматы'], ['uni', 'Не важно', 'унисекс подойдёт']] },
@@ -49,7 +52,7 @@ const QUESTIONS = [
 ];
 let P = [], S = { screen: 'intro', q: 0, ans: {}, all: false, cart: [], query: '', form: {}, err: '', from: 'intro' };
 
-function go(screen) { if (S.screen === 'checkout' && $('#f')) S.form = readForm(); S.screen = screen; S.err = ''; render(); window.scrollTo(0, 0); }
+function go(screen) { if (S.screen === 'checkout' && $('#f')) S.form = readForm(); S.screen = screen; S.err = ''; S.errs = {}; render(); window.scrollTo(0, 0); }
 const count = () => S.cart.reduce((a, c) => a + c.qty, 0);
 function totals() {
   const sub = S.cart.reduce((a, c) => a + c.price * c.qty, 0);
@@ -169,7 +172,7 @@ function render() {
       ${S.cart.map((c, i) => `<div class="line"><div style="flex:1"><b>${esc(c.name)}</b><div class="muted">${c.ml} мл · ${money(c.price)}</div></div>
         <button class="qty" data-dec="${i}" aria-label="Меньше">−</button><b>${c.qty}</b><button class="qty" data-inc="${i}" aria-label="Больше">+</button></div>`).join('')}
       <button class="link" id="more" style="margin:0 0 10px">+ Добавить ещё аромат</button>
-      ${formHtml(S.form)}${promoNote(S.form.promo)}
+      ${formHtml(S.form, S.errs || {})}${promoNote(S.form.promo)}
       <div class="box" style="background:#F3E7D7"><div class="row" style="margin:0"><span>Товары</span><span>${money(t.sub)}</span></div>
       ${t.disc ? `<div class="row ok"><span>Промокод ${PROMO}</span><span>−${money(t.disc)}</span></div>` : ''}
       <div class="row"><span>Доставка по Павлодару</span><span>0 ₸</span></div><div class="row big"><span>К оплате</span><span>${money(t.total)}</span></div>
@@ -180,9 +183,18 @@ function render() {
     v.querySelectorAll('[data-dec]').forEach((b) => (b.onclick = () => { keep(); const c = S.cart[b.dataset.dec]; c.qty--; if (!c.qty) S.cart.splice(b.dataset.dec, 1); render(); }));
     $('#more').onclick = () => { S.all = true; go('results'); };
     $('#f').elements.promo.onchange = () => { S.form = readForm(); S.err = ''; render(); };
+    const f = $('#f');
+    f.querySelectorAll('input').forEach((i) => i.addEventListener('input', () => {
+      const lab = i.closest('label'); if (lab) lab.classList.remove('bad');
+      const m = lab && lab.querySelector('.ferr'); if (m) m.remove();
+    }));
     setCta('Оформить предзаказ · ' + money(t.total), () => {
-      S.form = readForm(); S.err = validate(S.form);
-      if (S.err) { render(); return; }
+      S.form = readForm(); S.errs = validateFields(S.form);
+      if (Object.keys(S.errs).length) {
+        render();
+        const first = $('#f .bad'); if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
       send({ type: 'order', flow: 'C', items: S.cart.map((c) => ({ id: c.id, ml: c.ml, qty: c.qty })), form: S.form });
     });
   }

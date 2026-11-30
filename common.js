@@ -74,14 +74,16 @@ function setCta(label, fn) {
 }
 
 // Checkout form: returns HTML; read with readForm()
-function formHtml(f) {
-  return `<form id="f" onsubmit="return false">
-  <label>Имя<input type="text" name="name" value="${esc(f.name || '')}" autocomplete="name"></label>
-  <label>Телефон<input type="tel" name="phone" value="${esc(f.phone || '')}" placeholder="+7 7__ ___ __ __" autocomplete="tel"></label>
-  <label>Адрес в Павлодаре (улица, дом, кв.)<input type="text" name="address" value="${esc(f.address || '')}" autocomplete="street-address"></label>
-  <label>Комментарий курьеру<input type="text" name="comment" value="${esc(f.comment || '')}" placeholder="Подъезд, домофон…"></label>
-  <label>Промокод<input type="text" name="promo" value="${esc(f.promo || '')}" placeholder="Например, ПЕРВЫЙ" style="text-transform:uppercase"></label>
-  <label class="check"><input type="checkbox" name="consent" ${f.consent ? 'checked' : ''}><span>Согласен(на) на обработку персональных данных для доставки заказа</span></label>
+function formHtml(f, e = {}) {
+  const bad = (k) => (e[k] ? ' class="bad"' : '');
+  const msg = (k) => (e[k] ? `<span class="ferr">${e[k]}</span>` : '');
+  return `<form id="f" onsubmit="return false" novalidate>
+  <label${bad('name')}>Имя<input type="text" name="name" value="${esc(f.name || '')}" autocomplete="name" maxlength="60">${msg('name')}</label>
+  <label${bad('phone')}>Телефон<input type="tel" name="phone" value="${esc(f.phone || '')}" placeholder="+7 7__ ___ __ __" autocomplete="tel" inputmode="tel" maxlength="25">${msg('phone')}</label>
+  <label${bad('address')}>Адрес в Павлодаре (улица, дом, кв.)<input type="text" name="address" value="${esc(f.address || '')}" autocomplete="street-address" maxlength="200">${msg('address')}</label>
+  <label>Комментарий курьеру<input type="text" name="comment" value="${esc(f.comment || '')}" placeholder="Подъезд, домофон…" maxlength="300"></label>
+  <label>Промокод<input type="text" name="promo" value="${esc(f.promo || '')}" placeholder="Например, ПЕРВЫЙ" style="text-transform:uppercase" maxlength="20"></label>
+  <label class="check${e.consent ? ' bad' : ''}"><input type="checkbox" name="consent" ${f.consent ? 'checked' : ''}><span>Согласен(на) на обработку персональных данных для доставки заказа</span></label>${msg('consent')}
   </form>`;
 }
 
@@ -92,10 +94,20 @@ function readForm() {
   return { name: g('name'), phone: g('phone'), address: g('address'), comment: g('comment'), promo: g('promo').toUpperCase(), consent: el.elements.consent.checked };
 }
 
+// Same rules as the bot, so the bot never rejects an order the app sent.
+function validateFields(f) {
+  const e = {};
+  const d = (f.phone || '').replace(/\D/g, '');
+  if ((f.name || '').replace(/[^A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі]/g, '').length < 2) e.name = 'Введите имя';
+  if (d.length < 7 || d.length > 15) e.phone = 'Введите номер телефона (минимум 7 цифр)';
+  if ((f.address || '').trim().length < 5) e.address = 'Укажите улицу и дом';
+  if (!f.consent) e.consent = 'Нужно согласие на обработку данных';
+  return e;
+}
+
 function validate(f) {
-  if (!f.name || !f.phone || !f.address) return 'Заполните имя, телефон и адрес';
-  if (!f.consent) return 'Нужно согласие на обработку данных';
-  return '';
+  const e = validateFields(f);
+  return e.name || e.phone || e.address || e.consent || '';
 }
 
 function send(payload) {

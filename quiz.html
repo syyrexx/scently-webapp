@@ -6,7 +6,7 @@
 <title>Scently — подбор аромата</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=Playfair+Display:ital,wght@1,500&display=swap">
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <style>
 body{background:#FBF6EF}
 .cta{background:#FBF6EF}
@@ -33,6 +33,11 @@ button{-webkit-tap-highlight-color:transparent}
 button:focus{outline:none}button:focus-visible{outline:2px solid #4F2D1E;outline-offset:2px}
 .ans:active{transform:scale(.985)}
 .ferr:empty{display:none}
+.hero.photo{height:auto;aspect-ratio:4/3;background:linear-gradient(90deg,rgba(243,231,215,.75) 0%,rgba(243,231,215,.35) 38%,rgba(243,231,215,0) 52%),url(img/hero.jpg) center/100% 100% no-repeat,#F3E7D7;justify-content:flex-start;padding:9% 16px 0}
+.hero.photo .htxt{max-width:44%;position:relative}
+.hero.photo .htitle{font-size:clamp(20px,5.9vw,28px);line-height:1.1;color:#4F2D1E}
+.hero.photo .hsub{font-size:clamp(11px,3.1vw,13.5px);line-height:1.4;color:#6B5444;margin-top:8px}
+.nw{white-space:nowrap}
 .zbtn.in{background:#4F2D1E;color:#F3E7D7;border-color:#4F2D1E}
 .hero{height:300px;border-radius:20px;background:#4F2D1E;display:flex;flex-direction:column;justify-content:flex-end;padding:22px;position:relative;overflow:hidden}
 .btn{display:block;width:100%;height:54px;border-radius:27px;font:600 16px 'Golos Text',sans-serif;cursor:pointer;margin-top:10px}
@@ -52,7 +57,7 @@ form input[type=text],form input[type=tel],textarea{background:#fff}
   <main id="view"></main>
 </div>
 <div class="cta hidden" id="cta"><button type="button"></button></div>
-<script src="common.js?v=9"></script>
+<script src="common.js?v=10"></script>
 <script>
 const QUESTIONS = [
   { key: 'gender', title: 'Для кого аромат?', options: [['her', 'Для неё', 'женские ароматы'], ['him', 'Для него', 'мужские ароматы'], ['uni', 'Не важно', 'унисекс подойдёт']] },
@@ -97,9 +102,7 @@ function render() {
   setCta(null);
 
   if (S.screen === 'intro') {
-    v.innerHTML = `<div class="hero"><div style="position:absolute;right:18px;top:24px">${bottle({ c1: '#6B4A3A', c2: '#5C7154' }, 140)}</div>
-      <div class="serif" style="position:relative;font-size:32px;line-height:1.1;color:#F3E7D7">Найдём ваш аромат за 3 вопроса</div>
-      <div style="position:relative;font-size:14px;color:#E2CDB4;margin-top:10px">Оригиналы с документами · поставка ${DELIVERY_DATE}</div></div>
+    v.innerHTML = `<div class="hero photo"><div class="htxt"><div class="serif htitle">Найдём ваш аромат за 3 вопроса</div><div class="hsub"><span class="nw">Трендовые ароматы</span><br><span class="nw">Поставка ${DELIVERY_DATE}</span></div></div></div>
       <button class="btn dark" id="start" style="margin-top:18px">Подобрать аромат</button>
       <button class="btn outline" id="all">Каталог и поиск</button>
       <button class="link" id="contact">Не нашли свой аромат? Напишите нам</button>`;
@@ -212,7 +215,7 @@ function render() {
 }
 
 loadProducts().then((p) => { P = p; render(); });
-['her', 'him', 'uni', 'fresh', 'sweet', 'woody', 'floral', 'day', 'evening', 'any'].forEach((v) => { new Image().src = `img/quiz/${v}.jpg`; });
+['hero', 'her', 'him', 'uni', 'fresh', 'sweet', 'woody', 'floral', 'day', 'evening', 'any'].forEach((v) => { new Image().src = v === 'hero' ? 'img/hero.jpg' : `img/quiz/${v}.jpg`; });
 </script>
 </body>
 </html>

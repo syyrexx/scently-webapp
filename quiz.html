@@ -6,7 +6,7 @@
 <title>Scently — подбор аромата</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=Playfair+Display:ital,wght@1,500&display=swap">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 <style>
 body{background:#FBF6EF}
 .cta{background:#FBF6EF}
@@ -57,7 +57,7 @@ form input[type=text],form input[type=tel],textarea{background:#fff}
   <main id="view"></main>
 </div>
 <div class="cta hidden" id="cta"><button type="button"></button></div>
-<script src="common.js?v=10"></script>
+<script src="common.js?v=11"></script>
 <script>
 const QUESTIONS = [
   { key: 'gender', title: 'Для кого аромат?', options: [['her', 'Для неё', 'женские ароматы'], ['him', 'Для него', 'мужские ароматы'], ['uni', 'Не важно', 'унисекс подойдёт']] },
@@ -187,8 +187,10 @@ function render() {
       ${formHtml(S.form, S.errs || {})}${promoNote(S.form.promo)}
       <div class="box" style="background:#F3E7D7"><div class="row" style="margin:0"><span>Товары</span><span>${money(t.sub)}</span></div>
       ${t.disc ? `<div class="row ok"><span>Промокод ${PROMO}</span><span>−${money(t.disc)}</span></div>` : ''}
-      <div class="row"><span>Доставка по Павлодару</span><span>0 ₸</span></div><div class="row big"><span>К оплате</span><span>${money(t.total)}</span></div>
-      <p class="muted" style="font-size:12px;margin:8px 0 0">Оплата по ссылке Kaspi — пришлём в чат после подтверждения</p></div>
+      <div class="row"><span>Доставка по Павлодару</span><span>0 ₸</span></div><div class="row big"><span>Итого</span><span>${money(t.total)}</span></div>
+      <div class="row" style="margin-top:6px"><span><b>Предоплата 30%</b></span><span><b>${money(prepayOf(t.total))}</b></span></div>
+      <div class="row"><span>При получении</span><span>${money(t.total - prepayOf(t.total))}</span></div>
+      <p class="muted" style="font-size:12px;margin:8px 0 0;line-height:1.45">Предоплату — по ссылке Kaspi, пришлём в чат в течение дня. Остаток — курьеру наличными или переводом Kaspi. Предоплата не возвращается при отказе от заказа.</p></div>
       ${S.err ? `<div class="err" role="alert">${S.err}</div>` : ''}`;
     const keep = () => { S.form = readForm(); };
     v.querySelectorAll('[data-inc]').forEach((b) => (b.onclick = () => { keep(); S.cart[b.dataset.inc].qty++; render(); }));
@@ -199,7 +201,7 @@ function render() {
     wireForm(S.errs);
     setCta('Оформить предзаказ · ' + money(t.total), () => {
       S.form = readForm();
-      ['name', 'phone', 'address', 'consent'].forEach((k) => checkField(k, S.errs));
+      ['name', 'phone', 'address', 'consent', 'prepay_ok'].forEach((k) => checkField(k, S.errs));
       if (Object.keys(S.errs).length) {
         const first = $('#f .bad'); if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;

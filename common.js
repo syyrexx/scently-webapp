@@ -5,6 +5,8 @@ let DELIVERY_DATE = '[ДАТА]'; // replaced by the «Настройки» tab 
 const PROMO = 'ПЕРВЫЙ';
 // The bot adds ?first=0 to the link when this customer already has an order: ПЕРВЫЙ is for the first order only.
 const FIRST_ORDER = new URLSearchParams(location.search).get('first') !== '0';
+// 30% prepayment, rounded UP to 100 ₸ (same rule as the bot).
+const prepayOf = (total) => Math.min(total, Math.ceil(total * 0.3 / 100) * 100);
 const promoApplies = (code) => (code || '').toUpperCase() === PROMO && FIRST_ORDER;
 const promoNote = (code) => ((code || '').toUpperCase() === PROMO && !FIRST_ORDER)
   ? `<div class="muted" style="font-size:12px;margin:-6px 0 12px">Промокод ${PROMO} действует только на первый заказ</div>` : '';
@@ -84,6 +86,7 @@ function formHtml(f, e = {}) {
   <label>Комментарий курьеру<input type="text" name="comment" value="${esc(f.comment || '')}" placeholder="Подъезд, домофон…" maxlength="300"></label>
   <label>Промокод<input type="text" name="promo" value="${esc(f.promo || '')}" placeholder="Например, ПЕРВЫЙ" style="text-transform:uppercase" maxlength="20"></label>
   <label class="check${bad('consent')}"><input type="checkbox" name="consent" ${f.consent ? 'checked' : ''}><span>Согласен(на) на обработку персональных данных для доставки заказа</span></label>${msg('consent')}
+  <label class="check${bad('prepay_ok')}"><input type="checkbox" name="prepay_ok" ${f.prepay_ok ? 'checked' : ''}><span>Понимаю: предоплата 30% не возвращается при отказе от заказа</span></label>${msg('prepay_ok')}
   </form>`;
 }
 
@@ -107,13 +110,14 @@ function wireForm(errs) {
     el.addEventListener('input', () => { if (errs[k]) checkField(k, errs); });
   });
   f.elements.consent.addEventListener('change', () => checkField('consent', errs));
+  f.elements.prepay_ok.addEventListener('change', () => checkField('prepay_ok', errs));
 }
 
 function readForm() {
   const el = $('#f');
   if (!el) return {};
   const g = (n) => el.elements[n].value.trim();
-  return { name: g('name'), phone: g('phone'), address: g('address'), comment: g('comment'), promo: g('promo').toUpperCase(), consent: el.elements.consent.checked };
+  return { name: g('name'), phone: g('phone'), address: g('address'), comment: g('comment'), promo: g('promo').toUpperCase(), consent: el.elements.consent.checked, prepay_ok: el.elements.prepay_ok.checked };
 }
 
 // Same rules as the bot, so the bot never rejects an order the app sent.
@@ -124,12 +128,13 @@ function validateFields(f) {
   if (d.length < 7 || d.length > 15) e.phone = 'Введите номер телефона (минимум 7 цифр)';
   if ((f.address || '').trim().length < 5) e.address = 'Укажите улицу и дом';
   if (!f.consent) e.consent = 'Нужно согласие на обработку данных';
+  if (!f.prepay_ok) e.prepay_ok = 'Подтвердите условия предоплаты';
   return e;
 }
 
 function validate(f) {
   const e = validateFields(f);
-  return e.name || e.phone || e.address || e.consent || '';
+  return e.name || e.phone || e.address || e.consent || e.prepay_ok || '';
 }
 
 function send(payload) {
